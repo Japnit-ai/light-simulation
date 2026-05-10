@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Light Simulator by Japnit · 2F Points Added</title>
+    <style>
+        :root { --bg: #fdf6ec; --surface: #fffef9; --text: #2c2416; --border: #d9c8a8; --row-hover: #fef3d6; --row-active: #fce8b8; --canvas-bg: #fffffb; --radius: 10px; }
+        .dark-mode { --bg: #1a1a2e; --surface: #16213e; --text: #e0d6c8; --border: #2a3a5c; --row-hover: #1f2d47; --row-active: #2a3f62; --canvas-bg: #0f0f1a; }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Segoe UI',sans-serif;background:var(--bg);min-height:100vh;color:var(--text);padding:16px;display:flex;justify-content:center}
+        .app{max-width:900px;width:100%}
+        .banner{text-align:center;padding:12px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin-bottom:10px}
+        .banner h1{font-size:1.5rem;font-weight:800}
+        .topbar{display:flex;gap:8px;justify-content:center;padding:8px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin-bottom:8px}
+        .btn{padding:7px 15px;border-radius:20px;border:2px solid var(--border);cursor:pointer;font-weight:600;background:var(--surface);color:var(--text)}
+        .btn:hover{background:var(--row-hover)}.btn.active{background:#f0c75e;color:#1a1a2e}
+        .tab-nav{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;padding:6px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin-bottom:8px}
+        .tab-btn{padding:8px 12px;border-radius:18px;border:2px solid transparent;cursor:pointer;font-weight:600;background:transparent;color:var(--text);font-size:0.8rem}
+        .tab-btn:hover{background:var(--row-hover)}.tab-btn.active{background:#fce8b8;border-color:#d4a853;color:#5c3d1e}
+        .dark-mode .tab-btn.active{background:#f0c75e;color:#1a1a2e}
+        .controls{display:flex;gap:15px;justify-content:center;padding:8px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin-bottom:10px}
+        .ctrl{display:flex;align-items:center;gap:6px}
+        .ctrl label{font-weight:600}input[type=range]{width:100px;accent-color:#f0c75e}
+        .val{font-weight:700;background:#fce8b8;padding:2px 8px;border-radius:10px}
+        .canvas-card{background:var(--canvas-bg);border-radius:var(--radius);border:1px solid var(--border);padding:12px;margin-bottom:10px}
+        canvas{display:block;width:100%}
+        .table-card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:10px;overflow-x:auto}
+        table{width:100%;border-collapse:collapse;font-size:.8rem}
+        th{background:var(--row-hover);padding:6px 4px;border-bottom:2px solid #d4a853}
+        td{padding:5px 4px;text-align:center;cursor:pointer;border-bottom:1px solid var(--border)}
+        tr:hover{background:var(--row-hover)}tr.active-row{background:var(--row-active)!important;font-weight:700}
+        .badge{padding:2px 7px;border-radius:10px;font-size:.7rem;display:inline-block}
+        .badge-real{background:#fde8e8;color:#a83131}.badge-virtual{background:#dceefb;color:#1a5f8a}
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="banner"><h1>✨ LIGHT SIMULATOR BY JAPNIT ✨</h1></div>
+    <div class="topbar">
+        <button class="btn" id="db" onclick="toggleDark()">🌙 Dark</button>
+        <button class="btn" id="ab" onclick="toggleAnim()">▶️ Animate</button>
+    </div>
+    <div class="tab-nav" id="tabNav">
+        <button class="tab-btn active" data-dev="concave">🪞 Concave Mirror</button>
+        <button class="tab-btn" data-dev="convex">🔍 Convex Mirror</button>
+        <button class="tab-btn" data-dev="plane">🪟 Plane Mirror</button>
+        <button class="tab-btn" data-dev="convexlens">🔎 Convex Lens</button>
+        <button class="tab-btn" data-dev="concavelens">👓 Concave Lens</button>
+    </div>
+    <div class="controls">
+        <div class="ctrl"><label>📏 Dist:</label><input type="range" id="ds" min="20" max="520" value="95" step="1"><span class="val" id="dv">95px</span></div>
+        <div class="ctrl"><label>📐 Ht:</label><input type="range" id="hs" min="15" max="130" value="60" step="1"><span class="val" id="hv">60px</span></div>
+    </div>
+    <div class="canvas-card">
+        <h3 id="title" style="font-size:.9rem;padding-left:8px;border-left:4px solid #d4a853">Concave Mirror — Object at F</h3>
+        <canvas id="c" width="700" height="400"></canvas>
+    </div>
+    <div class="table-card">
+        <h3 style="font-size:.82rem;margin-bottom:4px">📋 Image Table</h3>
+        <table><thead><tr><th>#</th><th>Object Position</th><th>Image Position</th><th>Nature</th><th>Size</th></tr></thead><tbody id="tb"></tbody></table>
+    </div>
+</div>
+<script>
+(function(){
+const C=document.getElementById('c'),ctx=C.getContext('2d');
+const W=700,H=400,XM=340,YA=250,F=95;
+let dev='concave',u=95,h=60,dk=false,anim=false,af=null,ap=1;
+
+const deviceData={ concave:{name:'Concave Mirror',type:'concave',f:F,rows:[{p:'At infinity',u:500,n:'Real',s:'Point-sized',ip:'At F'},{p:'Beyond C',u:270,n:'Real',s:'Diminished',ip:'Between F & C'},{p:'At C',u:190,n:'Real',s:'Same size',ip:'At C'},{p:'Between C & F',u:140,n:'Real',s:'Enlarged',ip:'Beyond C'},{p:'At F',u:95,n:'Real',s:'Infinitely large',ip:'At infinity'},{p:'Between F & P',u:48,n:'Virtual',s:'Enlarged',ip:'Behind mirror'}]},convex:{name:'Convex Mirror',type:'convex',f:F,rows:[{p:'At infinity',u:500,n:'Virtual',s:'Point-sized',ip:'At F behind'},{p:'Finite distance',u:200,n:'Virtual',s:'Diminished',ip:'Between F & P behind'}]},plane:{name:'Plane Mirror',type:'plane',f:Infinity,rows:[{p:'Any distance',u:200,n:'Virtual',s:'Same size',ip:'Same distance behind'}]},convexlens:{name:'Convex Lens',type:'convexlens',f:F,rows:[{p:'At infinity',u:500,n:'Real',s:'Point-sized',ip:'At F₂'},{p:'Beyond 2F₁',u:280,n:'Real',s:'Diminished',ip:'Between F₂ & 2F₂'},{p:'At 2F₁',u:190,n:'Real',s:'Same size',ip:'At 2F₂'},{p:'Between 2F₁ & F₁',u:140,n:'Real',s:'Enlarged',ip:'Beyond 2F₂'},{p:'At F₁',u:95,n:'Real',s:'Infinitely large',ip:'At infinity'},{p:'Between F₁ & O',u:48,n:'Virtual',s:'Enlarged',ip:'Same side'}]},concavelens:{name:'Concave Lens',type:'concavelens',f:F,rows:[{p:'At infinity',u:500,n:'Virtual',s:'Point-sized',ip:'At F₁'},{p:'Finite distance',u:200,n:'Virtual',s:'Diminished',ip:'Between F₁ & O'}]}};
+function GD(){return deviceData[dev];}
+
+function arrow(x,y,ht,cl,dir='up',al=1,ds=false){
+    ctx.save();ctx.globalAlpha=al;ctx.strokeStyle=cl;ctx.fillStyle=cl;ctx.lineWidth=2.2;ctx.lineCap='round';
+    const tip=dir==='up'?y-ht:y+ht;if(ds)ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,tip);ctx.stroke();ctx.setLineDash([]);
+    const sz=9,s=dir==='up'?-1:1;
+    ctx.beginPath();ctx.moveTo(x,tip);ctx.lineTo(x-sz,tip+s*sz*.7);ctx.lineTo(x+sz,tip+s*sz*.7);ctx.fill();
+    ctx.restore();
+}
+function ray(x1,y1,x2,y2,cl,al=1,lw=2){
+    ctx.save();ctx.globalAlpha=al;ctx.strokeStyle=cl;ctx.lineWidth=lw;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    const a=Math.atan2(y2-y1,x2-x1),s=9;ctx.fillStyle=cl;
+    ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-s*.8*Math.cos(a-.5),y2-s*.8*Math.sin(a-.5));ctx.lineTo(x2-s*.8*Math.cos(a+.5),y2-s*.8*Math.sin(a+.5));ctx.fill();
+    ctx.restore();
+}
+function dotted(x1,y1,x2,y2,al=1,cl='#3498db'){
+    ctx.save();ctx.globalAlpha=al;ctx.strokeStyle=cl;ctx.lineWidth=1.6;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);ctx.restore();
+}
+function L(t,x,y,cl='#333',sz=11,oy=-12){ctx.fillStyle=cl;ctx.font=`600 ${sz}px 'Segoe UI'`;ctx.textAlign='center';ctx.fillText(t,x,y+oy);}
+function CN(n,x,y,cl='#333'){ctx.fillStyle='white';ctx.strokeStyle=cl;ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle=cl;ctx.font='bold 9px Segoe UI';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(n,x,y);}
+function dot(x,y,cl,r=3.5){ctx.fillStyle=cl;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+
+function draw(uu,hh,prog=1){
+    ctx.clearRect(0,0,W,H);ctx.fillStyle=dk?'#0f0f1a':'#fffffb';ctx.fillRect(0,0,W,H);
+    ray(25,YA,W-25,YA,dk?'#555':'#b0a590',1,1.3);
+    const p=prog,xO=XM-uu,yT=YA-hh,xF=XM-F,x2F1=XM-2*F,xF2=XM+F,x2F2=XM+2*F;
+    const dtype=GD().type;
+
+    function drawConcaveShape(){
+        ctx.strokeStyle='#4a5568';ctx.lineWidth=3;
+        ctx.beginPath();ctx.moveTo(XM-3,YA-160);ctx.quadraticCurveTo(XM+16,YA,XM-3,YA+160);ctx.stroke();
+        dot(XM-F,YA,'#d4a853');L('F',XM-F,YA,'#8b6914',11,-14);
+        dot(XM-2*F,YA,'#b8842f');L('C',XM-2*F,YA,'#6b4f10',11,-14);
+        dot(XM,YA,'#5d6d7e');L('P',XM,YA,'#3a4048',11,16);
+    }
+    function drawConvexShape(){
+        ctx.strokeStyle='#4a5568';ctx.lineWidth=3;
+        ctx.beginPath();ctx.moveTo(XM+3,YA-160);ctx.quadraticCurveTo(XM-18,YA,XM+3,YA+160);ctx.stroke();
+        dot(XM+F,YA,'#d4a853');L('F',XM+F,YA,'#8b6914',11,-14);
+        dot(XM+2*F,YA,'#b8842f');L('C',XM+2*F,YA,'#6b4f10',11,-14);
+        dot(XM,YA,'#5d6d7e');L('P',XM,YA,'#3a4048',11,16);
+    }
+    function drawPlaneShape(){
+        ctx.strokeStyle='#4a5568';ctx.lineWidth=3;
+        ctx.beginPath();ctx.moveTo(XM,YA-160);ctx.lineTo(XM,YA+160);ctx.stroke();
+        dot(XM,YA,'#5d6d7e');L('P',XM,YA,'#3a4048',11,16);
+    }
+    function drawConvLensShape(){
+        ctx.strokeStyle='#3a6d8c';ctx.lineWidth=3;const lw=14;
+        ctx.beginPath();ctx.moveTo(XM-lw,YA-160);ctx.quadraticCurveTo(XM-lw-22,YA,XM-lw,YA+160);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(XM+lw,YA-160);ctx.quadraticCurveTo(XM+lw+22,YA,XM+lw,YA+160);ctx.stroke();
+        // 2F₁, F₁, O, F₂, 2F₂ markers
+        dot(XM-2*F,YA,'#b8842f');L('2F₁',XM-2*F,YA,'#6b4f10',10,-14);
+        dot(XM-F,YA,'#d4a853');L('F₁',XM-F,YA,'#8b6914',11,-14);
+        dot(XM,YA,'#3a6d8c');L('O',XM,YA,'#1a4055',11,16);
+        dot(XM+F,YA,'#d4a853');L('F₂',XM+F,YA,'#8b6914',11,-14);
+        dot(XM+2*F,YA,'#b8842f');L('2F₂',XM+2*F,YA,'#6b4f10',10,-14);
+    }
+    function drawConcLensShape(){
+        ctx.strokeStyle='#3a6d8c';ctx.lineWidth=3;const lw=14;
+        ctx.beginPath();ctx.moveTo(XM-lw,YA-160);ctx.quadraticCurveTo(XM-lw+22,YA,XM-lw,YA+160);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(XM+lw,YA-160);ctx.quadraticCurveTo(XM+lw-22,YA,XM+lw,YA+160);ctx.stroke();
+        // 2F₁, F₁, O, F₂, 2F₂ markers
+        dot(XM-2*F,YA,'#b8842f');L('2F₁',XM-2*F,YA,'#6b4f10',10,-14);
+        dot(XM-F,YA,'#d4a853');L('F₁',XM-F,YA,'#8b6914',11,-14);
+        dot(XM,YA,'#3a6d8c');L('O',XM,YA,'#1a4055',11,16);
+        dot(XM+F,YA,'#d4a853');L('F₂',XM+F,YA,'#8b6914',11,-14);
+        dot(XM+2*F,YA,'#b8842f');L('2F₂',XM+2*F,YA,'#6b4f10',10,-14);
+    }
+
+    // Draw object
+    if(uu>=500){
+        arrow(50,YA,hh*0.7,dk?'#bbb':'#2c3e50','up',Math.min(p,1));
+        L('Object at ∞',50,YA-hh*0.7,'#888',10,-18);
+    }else if(dtype!=='plane'||uu<500){
+        arrow(xO,YA,hh,dk?'#bbb':'#2c3e50','up',Math.min(p,1));
+        L('Object',xO,YA-hh,'#2c3e50',11,-18);
+    }
+
+    if(dtype==='concave'){
+        drawConcaveShape();
+        if(uu>=500){
+            const r1=YA-hh*.65,r2=YA+hh*.3;
+            ray(45,r1,XM,r1,'#e74c3c',Math.min(p,1));ray(XM,r1,xF,YA,'#e74c3c',Math.max(0,(p-.3)*1.4));CN('1',110,r1-5,'#e74c3c');
+            ray(45,r2,XM,r2,'#27ae60',Math.min(p,1));ray(XM,r2,xF,YA,'#27ae60',Math.max(0,(p-.35)*1.5));CN('2',110,r2-5,'#27ae60');
+            arrow(xF,YA,14,'#c0392b','down',Math.min((p-.7)/.3,1));L('Image',xF,YA+20,'#c0392b',10,18);
+        }else if(uu>F){
+            const v=(uu*F)/(uu-F),mag=v/uu,iH=hh*mag,xI=XM-v,yI=YA+iH;
+            ray(xO,yT,XM,yT,'#e74c3c',Math.min(p,1));ray(XM,yT,xI,yI,'#e74c3c',Math.max(0,(p-.3)*1.4));CN('1',(xO+XM)/2-14,yT-7,'#e74c3c');
+            const dx=xF-xO,dy=YA-yT,t=(XM-xO)/dx,hitY=yT+t*dy;
+            ray(xO,yT,XM,hitY,'#27ae60',Math.min(p,1));ray(XM,hitY,xI,yI,'#27ae60',Math.max(0,(p-.35)*1.5));CN('2',(xO+XM)/2+9,(yT+hitY)/2,'#27ae60');
+            arrow(xI,YA,iH,'#c0392b','down',Math.min((p-.7)/.3,1));L('Image',xI,YA+iH+18,'#c0392b',10,16);
+        }else if(uu<F&&uu>0){
+            const v=(uu*F)/(F-uu),mag=v/uu,iH=hh*mag,xI=XM+v,yI=YA-iH;
+            ray(xO,yT,XM,yT,'#e74c3c',Math.min(p,1));ray(XM,yT,xF,YA,'#e74c3c',Math.max(0,(p-.3)*1.4));const farX1=30;const farY1=yT+(YA-yT)*((farX1-XM)/(xF-XM));ray(xF,YA,farX1,farY1,'#e74c3c',Math.max(0,(p-.45)*1.5));dotted(XM,yT,xI,yI,Math.max(0,(p-.5)*2));CN('1',(xO+XM)/2-14,yT-7,'#e74c3c');
+            ray(xO,yT,XM,YA,'#27ae60',Math.min(p,1));const farX2=30;const farY2=YA+hh*((XM-farX2)/uu);ray(XM,YA,farX2,farY2,'#27ae60',Math.max(0,(p-.35)*1.5));dotted(XM,YA,xI,yI,Math.max(0,(p-.5)*2));CN('2',(xO+XM)/2+9,(yT+YA)/2,'#27ae60');
+            arrow(xI,YA,iH,'#2980b9','up',Math.min((p-.7)/.3,1),true);L('Image',xI,YA-iH-16,'#2980b9',11,-18);
+        }else{
+            const slope=-(YA-yT)/F;const xFar=30;
+            ray(xO,yT,XM,yT,'#e74c3c',Math.min(p,1));ray(XM,yT,xF,YA,'#e74c3c',Math.max(0,(p-.3)*1.4));ray(xF,YA,xFar,YA+slope*(xFar-xF),'#e74c3c',Math.max(0,(p-.45)*1.5));CN('1',(xO+XM)/2-14,yT-7,'#e74c3c');
+            ray(xO,yT,XM,YA,'#27ae60',Math.min(p,1));const ix=XM-xO;const iy=YA-yT;const rx=xO-XM;const ry=YA-yT;const rlen=Math.sqrt(rx*rx+ry*ry);const farX2=30;const farY2=YA+(ry/rlen)*((farX2-XM)/(rx/rlen));ray(XM,YA,farX2,farY2,'#27ae60',Math.max(0,(p-.35)*1.5));CN('2',(xO+XM)/2+9,(yT+YA)/2,'#27ae60');
+        }
+    }else if(dtype==='convex'){
+        drawConvexShape();
+        if(uu>=500){
+            const r1=YA-hh*.65,r2=YA+hh*.3;
+            ray(45,r1,XM,r1,'#e74c3c',Math.min(p,1));ray(XM,r1,XM-160,r1+(YA-r1)*(-160/F),'#e74c3c',Math.max(0,(p-.3)*1.4));dotted(XM,r1,XM+F,YA,Math.max(0,(p-.5)*2));CN('1',110,r1-5,'#e74c3c');
+            ray(45,r2,XM,r2,'#27ae60',Math.min(p,1));ray(XM,r2,XM-160,r2+(YA-r2)*(-160/F),'#27ae60',Math.max(0,(p-.35)*1.5));dotted(XM,r2,XM+F,YA,Math.max(0,(p-.55)*2));CN('2',110,r2-5,'#27ae60');
+            arrow(XM+F,YA,14,'#2980b9','up',Math.min((p-.7)/.3,1),true);L('Image',XM+F,YA-20,'#2980b9',10,-20);
+        }else{
+            const v=(uu*F)/(uu+F),mag=v/uu,iH=hh*mag,xI=XM+v,yI=YA-iH;
+            ray(xO,yT,XM,yT,'#e74c3c',Math.min(p,1));ray(XM,yT,XM-160,yT+(YA-yT)*(-160/F),'#e74c3c',Math.max(0,(p-.3)*1.4));dotted(XM,yT,XM+F,YA,Math.max(0,(p-.5)*2));CN('1',(xO+XM)/2-14,yT-7,'#e74c3c');
+            ray(xO,yT,XM,YA,'#27ae60',Math.min(p,1));ray(XM,YA,XM-160,YA+hh*(160/uu),'#27ae60',Math.max(0,(p-.35)*1.5));dotted(XM,YA,xI,yI,Math.max(0,(p-.55)*2));CN('2',(xO+XM)/2+9,(yT+YA)/2,'#27ae60');
+            arrow(xI,YA,iH,'#2980b9','up',Math.min((p-.7)/.3,1),true);L('Image',xI,YA-iH-16,'#2980b9',11,-18);
+        }
+    }else if(dtype==='plane'){
+        drawPlaneShape();const xI=XM+uu;
+        ray(xO,yT,XM,yT,'#e74c3c',Math.min(p,1));dotted(XM,yT,xI,yT,Math.max(0,(p-.3)*1.4));CN('1',(xO+XM)/2-14,yT-7,'#e74c3c');
+        const hitY2=YA-hh*.4;ray(xO,yT,XM,hitY2,'#27ae60',Math.min(p,1));ray(XM,hitY2,XM-140,hitY2+(hitY2-yT)*(140/(xO-XM)),'#27ae60',Math.max(0,(p-.3)*1.4));dotted(XM,hitY2,xI,yT,Math.max(0,(p-.5)*2));CN('2',(xO+XM)/2+9,(yT+hitY2)/2,'#27ae60');
+        arrow(xI,YA,hh,'#2980b9','up',Math.min((p-.7)/.3,1),true);L('Image',xI,YA-hh-16,'#2980b9',11,-18);
+    }else if(dtype==='convexlens'){
+        drawConvLensShape();
+        if(uu>=500){
+            const r1=YA-hh*.65,r2=YA+hh*.3;
+            ray(45,r1,XM,r1,'#e74c3c',Math.min(p,1));ray(XM,r1,xF2,YA,'#e74c3c',Math.max(0,(p-.3)*1.4));CN('1',110,r1-5,'#e74c3c');
+            ray(45,r2,XM,r2,'#27ae60',Math.min(p,1));ray(XM,r2,xF2,YA,'#27ae60',Math.max(0,(p-.35)*1.5));CN('2',110,r2-5,'#27ae60');
+            arrow(xF2,YA,14,'#c0392b','down',Math.min((p-.7)/.3,1));L('Image',xF2,YA+20,'#c0392b',10,18);
+        }else if(uu>F){
+            const v=(uu*F)/(uu-F),mag=v/uu,iH=hh*mag,xI=XM+v,yI=YA-iH;
+            ray(xO,yT,XM,yT,'#e74c3c',Math.min(p,1));ray(XM,yT,xI,yI,'#e74c3c',Math.max(0,(p-.3)*1.4));CN('1',(xO+XM)/2-14,yT-7,'#e74c3c');
+            ray(xO,yT,XM,YA,'#27ae60',Math.min(p,1));ray(XM,YA,xI,yI,'#27ae60',Math.max(0,(p-.35)*1.5));CN('2',(xO+XM)/2+9,(yT+YA)/2,'#27ae60');
+            // When object is at 2F₁, image is at 2F₂ same size
+            if(Math.abs(uu-2*F)<3){
+                arrow(x2F2,YA,hh,'#c0392b','down',Math.min((p-.7)/.3,1));L('Image',x2F2,YA+hh+18,'#c0392b',10,16);
+            }else{
+                arrow(xI,YA,iH,'#c0392b','down',Math.min((p-.7)/.3,1));L('Image',xI,YA+iH+18,'#c0392b',10,16);
+            }
+        }else if(uu<F&&uu>0){
+            const v=(uu*F)/(F-uu),mag=v/uu,iH=hh*mag,xI=XM-v,yI=YA-iH;
+            ray(xO,yT,XM,yT,'#e74c3c',Math.min(p,1));ray(XM,yT,XM+150,yT+(YA-yT)*(150/F),'#e74c3c',Math.max(0,(p-.3)*1.4));dotted(XM,yT,XM-F,YA,Math.max(0,(p-.5)*2));CN('1',(xO+XM)/2-14,yT-7,'#e74c3c');
+            ray(xO,yT,XM,YA,'#27ae60',Math.min(p,1));ray(XM,YA,XM+150,YA+(YA-yT)*(150/(XM-xO)),'#27ae60',Math.max(0,(p-.35)*1.5));dotted(XM,YA,xI,yI,Math.max(0,(p-.55)*2));CN('2',(xO+XM)/2+9,(yT+YA)/2,'#27ae60');
+            arrow(xI,YA,iH,'#2980b9','up',Math.min((p-.7)/.3,1),true);L('Image',xI,YA-iH-16,'#2980b9',11,-18);
+        }else{
+            ray(xO,yT,XM,yT,'#e74c3c',Math.min(p,1));ray(XM,yT,XM+200,yT+(YA-yT)*(200/F),'#e74c3c',Math.max(0,(p-.3)*1.4));CN('1',(xO+XM)/2-14,yT-7,'#e74c3c');
+            ray(xO,yT,XM,YA,'#27ae60',Math.min(p,1));ray(XM,YA,XM+200,YA+(YA-yT)*(200/(XM-xO)),'#27ae60',Math.max(0,(p-.35)*1.5));CN('2',(xO+XM)/2+9,(yT+YA)/2,'#27ae60');
+        }
+    }else if(dtype==='concavelens'){
+        drawConcLensShape();
+        if(uu>=500){
+            const r1=YA-hh*.65,r2=YA+hh*.3;
+            ray(45,r1,XM,r1,'#e74c3c',Math.min(p,1));ray(XM,r1,XM-160,r1+(YA-r1)*(-160/F),'#e74c3c',Math.max(0,(p-.3)*1.4));dotted(XM,r1,XM-F,YA,Math.max(0,(p-.5)*2));CN('1',110,r1-5,'#e74c3c');
+            ray(45,r2,XM,r2,'#27ae60',Math.min(p,1));ray(XM,r2,XM-160,r2+(YA-r2)*(-160/F),'#27ae60',Math.max(0,(p-.35)*1.5));dotted(XM,r2,XM-F,YA,Math.max(0,(p-.55)*2));CN('2',110,r2-5,'#27ae60');
+            arrow(XM-F,YA,14,'#2980b9','up',Math.min((p-.7)/.3,1),true);L('Image',XM-F,YA-20,'#2980b9',10,-20);
+        }else{
+            const v=(uu*F)/(uu+F),mag=v/uu,iH=hh*mag,xI=XM-v,yI=YA-iH;
+            ray(xO,yT,XM,yT,'#e74c3c',Math.min(p,1));ray(XM,yT,XM-160,yT+(YA-yT)*(-160/F),'#e74c3c',Math.max(0,(p-.3)*1.4));dotted(XM,yT,XM-F,YA,Math.max(0,(p-.5)*2));CN('1',(xO+XM)/2-14,yT-7,'#e74c3c');
+            ray(xO,yT,XM,YA,'#27ae60',Math.min(p,1));ray(XM,YA,XM+150,YA+(YA-yT)*(150/(XM-xO)),'#27ae60',Math.max(0,(p-.35)*1.5));dotted(XM,YA,xI,yI,Math.max(0,(p-.55)*2));CN('2',(xO+XM)/2+9,(yT+YA)/2,'#27ae60');
+            arrow(xI,YA,iH,'#2980b9','up',Math.min((p-.7)/.3,1),true);L('Image',xI,YA-iH-16,'#2980b9',11,-18);
+        }
+    }
+}
+
+function BT(){
+    const d=GD();const tb=document.getElementById('tb');
+    tb.innerHTML=d.rows.map((r,i)=>{
+        const nb=r.n==='Real'?'<span class="badge badge-real">Real & Inverted</span>':'<span class="badge badge-virtual">Virtual & Erect</span>';
+        return `<tr class="${Math.abs(r.u-u)<3?'active-row':''}" data-u="${r.u}"><td>${i+1}</td><td><strong>${r.p}</strong></td><td>${r.ip}</td><td>${nb}</td><td>${r.s}</td></tr>`;
+    }).join('');
+    tb.querySelectorAll('tr').forEach(tr=>{tr.addEventListener('click',()=>{
+        u=parseInt(tr.dataset.u);h=60;
+        document.getElementById('ds').value=u;document.getElementById('dv').textContent=u+'px';
+        document.getElementById('hs').value=h;document.getElementById('hv').textContent=h+'px';
+        tb.querySelectorAll('tr').forEach(r=>r.classList.remove('active-row'));tr.classList.add('active-row');
+        document.getElementById('title').textContent=d.name+' — '+tr.querySelector('strong').textContent;
+        stopAnim();draw(u,h,1);
+    })});
+}
+
+function stopAnim(){if(af)cancelAnimationFrame(af);af=null;ap=1;}
+function toggleDark(){dk=!dk;document.body.classList.toggle('dark-mode',dk);document.getElementById('db').textContent=dk?'☀️ Light':'🌙 Dark';stopAnim();draw(u,h,1);}
+function toggleAnim(){anim=!anim;const btn=document.getElementById('ab');
+    if(anim){btn.textContent='⏸️ Stop';btn.classList.add('active');ap=0;let st=performance.now();
+        function step(ts){ap=Math.min((ts-st)/2200,1);draw(u,h,ap);if(ap<1&&anim)af=requestAnimationFrame(step);else if(anim){ap=0;st=performance.now();af=requestAnimationFrame(step);}}
+        af=requestAnimationFrame(step);
+    }else{btn.textContent='▶️ Animate';btn.classList.remove('active');stopAnim();draw(u,h,1);}
+}
+
+document.getElementById('ds').addEventListener('input',function(){
+    u=parseInt(this.value);document.getElementById('dv').textContent=u+'px';
+    document.querySelectorAll('#tb tr').forEach(r=>r.classList.remove('active-row'));
+    const m=document.querySelector(`#tb tr[data-u="${u}"]`);if(m)m.classList.add('active-row');
+    document.getElementById('title').textContent=GD().name+' — Custom';stopAnim();draw(u,h,1);
+});
+document.getElementById('hs').addEventListener('input',function(){
+    h=parseInt(this.value);document.getElementById('hv').textContent=h+'px';stopAnim();draw(u,h,1);
+});
+
+document.getElementById('tabNav').addEventListener('click',e=>{
+    const btn=e.target.closest('.tab-btn');if(!btn)return;
+    const nd=btn.dataset.dev;if(nd===dev)return;
+    dev=nd;
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const d=GD();u=d.rows[0].u;h=60;
+    document.getElementById('ds').value=u;document.getElementById('dv').textContent=u+'px';
+    document.getElementById('hs').value=h;document.getElementById('hv').textContent=h+'px';
+    BT();document.getElementById('title').textContent=d.name+' — '+d.rows[0].p;
+    stopAnim();draw(u,h,1);
+});
+
+window.toggleDark=toggleDark;window.toggleAnim=toggleAnim;
+BT();document.getElementById('ds').value=95;document.getElementById('dv').textContent='95px';
+document.getElementById('hs').value=60;document.getElementById('hv').textContent='60px';
+document.querySelector('#tb tr[data-u="95"]').classList.add('active-row');
+document.getElementById('title').textContent='Concave Mirror — Object at F';
+draw(95,60,1);
+})();
+</script>
+</body>
+</html>
